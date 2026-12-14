@@ -2756,18 +2756,27 @@ function showSettings(){
     showScreen("settingsScreen");
 }
 
-function exportBackup(){
+async function exportBackup(){
     try{
+        const db = await openGiftPhotoDB();
+        const photos = await new Promise((resolve,reject)=>{
+            const request = db.transaction("giftPhotos","readonly")
+                .objectStore("giftPhotos").getAll();
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
+        });
+
         const backup = {
             app: "Mis Regalos",
-            version: 1,
+            version: 2,
             exportedAt: new Date().toISOString(),
             people: getPeople(),
-            events: getEvents()
+            events: getEvents(),
+            photos: photos
         };
 
         const blob = new Blob(
-            [JSON.stringify(backup, null, 2)],
+            [JSON.stringify(backup)],
             {type: "application/json;charset=utf-8"}
         );
 
@@ -2779,23 +2788,51 @@ function exportBackup(){
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(()=>URL.revokeObjectURL(url),1000);
 
-        alert("Copia de seguridad exportada correctamente 💾");
+        alert(`Copia de seguridad exportada correctamente 💾\nSe han incluido ${photos.length} fotos.`);
     }catch(error){
         console.error("Error exportando copia:", error);
-        alert("No se ha podido crear la copia de seguridad.");
+        alert("No se ha podido crear la copia de seguridad. Tus datos actuales no se han modificado.");
     }
 }
 
-function importBackup(event){
+async function replaceGiftPhotos(photos){
+    const db = await openGiftPhotoDB();
+    const validPhotos = Array.isArray(photos) ? photos : [];
+
+    await new Promise((resolve,reject)=>{
+        const tx = db.transaction("giftPhotos","readwrite");
+        const store = tx.objectStore("giftPhotos");
+        store.clear();
+        validPhotos.forEach(photo=>{
+            if(photo && photo.id != null && typeof photo.dataUrl === "string" &&
+               photo.dataUrl.startsWith("data:image/")){
+                store.put({id:String(photo.id),dataUrl:photo.dataUrl});
+            }
+        });
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error("No se pudieron guardar las fotos"));
+    });
+
+    giftPhotoCache = {};
+    validPhotos.forEach(photo=>{
+        if(photo && photo.id != null && typeof photo.dataUrl === "string" &&
+           photo.dataUrl.startsWith("data:image/")){
+            giftPhotoCache[String(photo.id)] = photo.dataUrl;
+        }
+    });
+}
+
+async function importBackup(event){
     const input = event.target;
     const file = input.files && input.files[0];
     if(!file) return;
 
     const reader = new FileReader();
 
-    reader.onload = function(e){
+    reader.onload = async function(e){
         try{
             const backup = JSON.parse(e.target.result);
 
@@ -2806,7 +2843,7 @@ function importBackup(event){
             }
 
             const confirmed = confirm(
-                "La importación sustituirá los datos actuales por los de esta copia.\\n\\n¿Quieres continuar?"
+                "La importación sustituirá los datos actuales por los de esta copia.\n\n¿Quieres continuar?"
             );
 
             if(!confirmed){
@@ -2814,16 +2851,39 @@ function importBackup(event){
                 return;
             }
 
+            // Preparar las fotos antiguas en Base64, por si la copia procede
+            // de una versión anterior al almacenamiento separado en IndexedDB.
+            const photos = Array.isArray(backup.photos) ? [...backup.photos] : [];
+            backup.people.forEach(person=>{
+                (person.ideas || []).forEach(idea=>{
+                    if(idea.photo && String(idea.photo).startsWith("data:image/")){
+                        const key = giftPhotoKey(person.id,idea.id);
+                        photos.push({id:key,dataUrl:idea.photo});
+                        idea.photo = key;
+                    }
+                });
+            });
+
+            // Si el archivo es de una copia antigua sin campo photos, no se
+            // vacía IndexedDB: así no se eliminan fotos que aún existan en este iPhone.
+            if(Array.isArray(backup.photos) || photos.length){
+                await replaceGiftPhotos(photos);
+            }
+
             savePeople(backup.people);
             saveEvents(backup.events);
 
             input.value = "";
-            alert("Copia restaurada correctamente ✅");
+            alert(`Copia restaurada correctamente ✅\nSe han recuperado ${photos.length} fotos.`);
             showScreen("homeScreen");
+            loadPeople();
+            loadEvents();
+            loadGifts();
+            loadHomeEvents();
         }catch(error){
             console.error("Error importando copia:", error);
             input.value = "";
-            alert("El archivo no es una copia válida de Mis Regalos.");
+            alert("No se ha podido restaurar la copia. Comprueba que el archivo sea válido. Tus datos no se han sustituido si ha fallado la lectura.");
         }
     };
 
