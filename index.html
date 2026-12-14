@@ -3579,27 +3579,30 @@ function addGiftFromEvent(eventId){
     const event = getEvents().find(e => String(e.id) === String(eventId));
     if(!event) return;
 
-    const people = getPeople();
+    // En un evento sólo se puede elegir entre las personas que ya están asignadas a él.
+    const assignedIds = Array.isArray(event.people) ? event.people.map(id => String(id)) : [];
+    const people = getPeople().filter(person => assignedIds.includes(String(person.id)));
+
     if(!people.length){
-        alert("Primero debes crear al menos una persona en Familia.");
+        alert("Este evento todavía no tiene personas asignadas. Añade primero las personas al evento.");
         return;
     }
 
     const options = people.map(person => {
         const fullName = person.name + (person.surname ? " " + person.surname : "");
-        return `<button type="button" class="event-person-row" style="width:100%;border:0;cursor:pointer;text-align:left"
+        return `<button type="button" class="event-person-row" style="width:100%;border:1px solid #34445a;cursor:pointer;text-align:left;background:#202c3b;color:#f2f5f9"
             onclick="selectPersonForEventGift(${person.id},${event.id})">
-            ${person.photo ? `<img src="${person.photo}" style="width:38px;height:38px;border-radius:50%;object-fit:cover">` : "👤"}
-            <span style="font-weight:bold">${escapeHtml(fullName)}</span>
+            ${person.photo ? `<img src="${person.photo}" style="width:38px;height:38px;border-radius:50%;object-fit:cover">` : `<span style="width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#31445d">👤</span>`}
+            <span style="font-weight:bold;color:#f2f5f9">${escapeHtml(fullName)}</span>
         </button>`;
     }).join("");
 
-    const modal = `<div id="eventGiftPersonModal" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px">
-        <div style="background:white;border-radius:18px;padding:20px;width:min(500px,100%);max-height:80vh;overflow:auto">
-            <h2 style="margin-top:0">🎁 ¿Para quién es el regalo?</h2>
-            <p style="color:#777">Selecciona una persona del evento.</p>
+    const modal = `<div id="eventGiftPersonModal" style="position:fixed;inset:0;background:rgba(3,8,16,.78);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px">
+        <div style="background:#111c2b;border:1px solid #34445a;color:#f2f5f9;border-radius:18px;padding:20px;width:min(500px,100%);max-height:80vh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.4)">
+            <h2 style="margin-top:0;color:#f2f5f9">🎁 ¿Para quién es el regalo?</h2>
+            <p style="color:#b9c5d5">Selecciona una de las personas asignadas a este evento.</p>
             <div style="display:flex;flex-direction:column;gap:8px">${options}</div>
-            <button class="cancel-button" style="width:100%;margin-top:14px" onclick="document.getElementById('eventGiftPersonModal').remove()">Cancelar</button>
+            <button class="cancel-button" style="width:100%;margin-top:14px;background:#26364a;color:#eaf1fa;border:1px solid #40536b" onclick="document.getElementById('eventGiftPersonModal').remove()">Cancelar</button>
         </div>
     </div>`;
 
