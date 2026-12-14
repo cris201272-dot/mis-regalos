@@ -3753,7 +3753,12 @@ function saveEditedEvent(){
         if(!date){ alert("Por favor, selecciona una fecha."); return; }
     }
 
-    event.name = eventNameWithYear(name, date);
+    // Los cumpleaños son anuales: no deben llevar un año artificial
+    // (por ejemplo 2000) en el nombre. Para los demás eventos se conserva
+    // el sufijo de año que utiliza la aplicación.
+    event.name = type === "CUMPLEAÑOS"
+        ? name.replace(/\\s*\\(\\d{4}\\)\\s*$/, "").replace(/\\s+\\d{4}\\s*$/, "").trim()
+        : eventNameWithYear(name, date);
     event.type = type;
     event.date = date;
     event.recurring = document.getElementById("editEventRecurring").checked || type === "CUMPLEAÑOS";
