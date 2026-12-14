@@ -2296,6 +2296,74 @@ input,select,textarea,
   border:0!important;
 }
 
+
+
+/* v94 — Familia muestra únicamente las personas, en una cuadrícula rápida */
+#peopleList{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;
+  align-items:stretch!important;
+}
+#peopleList .family-person-tile{
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:142px!important;
+  margin:0!important;
+  padding:16px 10px 12px!important;
+  border-radius:18px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:9px!important;
+  position:relative!important;
+  text-align:center!important;
+  overflow:hidden!important;
+}
+#peopleList .family-person-tile .person-photo-small,
+#peopleList .family-person-tile .person-icon{
+  width:76px!important;
+  height:76px!important;
+  min-width:76px!important;
+  border-radius:50%!important;
+  object-fit:cover!important;
+  margin:0!important;
+  font-size:34px!important;
+}
+#peopleList .family-person-tile .person-info{
+  width:100%!important;
+  min-width:0!important;
+  overflow:visible!important;
+  text-align:center!important;
+}
+#peopleList .family-person-tile .person-name{
+  font-size:14px!important;
+  line-height:1.25!important;
+  font-weight:700!important;
+  overflow-wrap:anywhere!important;
+}
+#peopleList .family-person-tile .delete-button{
+  position:absolute!important;
+  top:5px!important;
+  right:5px!important;
+  width:27px!important;
+  min-width:27px!important;
+  max-width:27px!important;
+  height:27px!important;
+  min-height:27px!important;
+  padding:2px!important;
+  font-size:12px!important;
+  opacity:.75!important;
+}
+@media(min-width:600px){
+  #peopleList{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+}
+@media(min-width:900px){
+  #peopleList{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+}
+
 </style>
 </head>
 <body>
@@ -4088,75 +4156,15 @@ function loadPeople(){
         return;
     }
 
-    const events = getEvents();
-
     people.forEach(person => {
         const fullName = person.name + (person.surname ? " " + person.surname : "");
-        let birthdayText = "";
-        if(person.birthday) birthdayText = "🎂 " + formatDayMonth(person.birthday);
-
-        const personEvents = events.filter(event =>
-            (event.people || []).some(id => String(id) === String(person.id))
-        );
-
-        const ideas = person.ideas || [];
-        const giftsWithoutEvent = ideas.filter(idea =>
-            !events.some(event =>
-                getValidEventGifts(event).some(g =>
-                    String(g.personId) === String(person.id) &&
-                    String(g.ideaId) === String(idea.id)
-                )
-            )
-        );
-
-        const counts = {IDEA:0,POR_COMPRAR:0,COMPRADO:0,RECIBIDO:0,ENVUELTO:0,ENTREGADO:0};
-        ideas.forEach(i => counts[i.status || "IDEA"] = (counts[i.status || "IDEA"] || 0) + 1);
-
-        const eventsHtml = personEvents.length
-            ? `<div class="person-events" onclick="event.stopPropagation()">
-                <div class="person-events-title">📅 Eventos (${personEvents.length})</div>
-                ${personEvents.sort((a,b)=>a.date.localeCompare(b.date)).map(event => {
-                    const giftCount = getValidEventGifts(event).filter(g => String(g.personId) === String(person.id)).length;
-                    return `<button class="person-event-row" onclick="event.stopPropagation();openEvent(${event.id})">
-                        <span class="person-event-name">📅 ${escapeHtml(event.name)}</span>
-                        <span class="person-event-date">${formatEventDate(event.date, event.type)}</span>
-                        <span class="person-event-gifts">🎁 ${giftCount}</span>
-                    </button>`;
-                }).join("")}
-            </div>` : "";
-
-        const giftsWithoutEventHtml = giftsWithoutEvent.length
-            ? `<div class="person-no-event-gifts" onclick="event.stopPropagation()">
-                <div class="person-events-title">🎁 Regalos sin evento (${giftsWithoutEvent.length})</div>
-                ${giftsWithoutEvent.map(idea => `
-                    <button class="person-gift-row" onclick="event.stopPropagation();openGiftForPerson(${person.id},${idea.id})">
-                        <span class="person-gift-name">${idea.favorite === true ? "⭐" : "🎁"} ${escapeHtml(idea.name)}</span>
-                        <span class="person-gift-status">${getStatusLabel(idea.status || "IDEA")}</span>
-                    </button>`).join("")}
-            </div>` : "";
-
         const card = document.createElement("div");
-        card.className = "person-card";
+        card.className = "person-card family-person-tile";
         card.onclick = () => openProfile(person.id);
         card.innerHTML = `
-            ${person.photo ? `<img class="person-photo-small" src="${person.photo}" alt="Foto">` : `<div class="person-icon">👤</div>`}
-            <div class="person-info">
-                <div class="person-name">${escapeHtml(fullName)}</div>
-                <div class="person-relation">${escapeHtml(person.relation || "Sin parentesco")}</div>
-                ${birthdayText ? `<div class="person-birthday">${birthdayText}</div>` : ""}
-                <div class="usability-summary">
-                    <span class="usability-chip">🎁 ${ideas.length} regalos</span>
-                    ${ideas.filter(i => i.favorite === true).length ? `<span class="usability-chip">⭐ ${ideas.filter(i => i.favorite === true).length} favoritos</span>` : ""}
-                    ${counts.POR_COMPRAR ? `<span class="usability-chip">🔵 ${counts.POR_COMPRAR} por comprar</span>` : ""}
-                    ${counts.COMPRADO ? `<span class="usability-chip">🟠 ${counts.COMPRADO} comprados</span>` : ""}
-                    ${counts.RECIBIDO ? `<span class="usability-chip">📦 ${counts.RECIBIDO} recibidos</span>` : ""}
-                    ${counts.ENVUELTO ? `<span class="usability-chip">🟣 ${counts.ENVUELTO} envueltos</span>` : ""}
-                    ${counts.ENTREGADO ? `<span class="usability-chip">🟢 ${counts.ENTREGADO} entregados</span>` : ""}
-                </div>
-                ${eventsHtml}
-                ${giftsWithoutEventHtml}
-            </div>
-            <button class="delete-button" onclick="event.stopPropagation(); deletePerson(${person.id})">🗑️</button>`;
+            ${person.photo ? `<img class="person-photo-small" src="${person.photo}" alt="Foto de ${escapeHtml(fullName)}">` : `<div class="person-icon">👤</div>`}
+            <div class="person-info"><div class="person-name">${escapeHtml(fullName)}</div></div>
+            <button class="delete-button" aria-label="Eliminar persona" title="Eliminar persona" onclick="event.stopPropagation(); deletePerson(${person.id})">🗑️</button>`;
         list.appendChild(card);
     });
 }
